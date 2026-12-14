@@ -41,6 +41,8 @@ ADD_TARGET_LAMPORTS = 700_000_000  # grow a confirmed position toward 0.7 SOL
 FILLER_LAMPORTS = 11_000_000   # 0.011 SOL, just over the 0.01 guardrail
 FILLER_TARGET_MINTS = 24       # distinct mints to reach, guardrail is 20
 FILLER_HOLD_SLOTS = 100
+FILLER_STOP_FRACTION = 0.30  # filler is for the guardrail, not for risk
+ADD_MIN_AGE_SLOTS = 5        # let the entry fill settle before confirming
 BUY_SLIPPAGE_BPS = 5000
 SELL_SLIPPAGE_BPS = 10000
 
@@ -126,6 +128,9 @@ def on_batch(state, batch):
         sell = False
         if record["filler"]:
             sell = age >= FILLER_HOLD_SLOTS
+            if record["entry_price"] and coin.price:
+                if coin.price / record["entry_price"] - 1.0 <= -FILLER_STOP_FRACTION:
+                    sell = True
         else:
             if age >= HOLD_SLOTS:
                 sell = True
@@ -151,7 +156,7 @@ def on_batch(state, batch):
             continue
         if record["adds"] >= 2 or not record["entry_price"] or not coin.price:
             continue
-        if slot - record["entry_slot"] > HOLD_SLOTS:
+        if not ADD_MIN_AGE_SLOTS <= slot - record["entry_slot"] <= HOLD_SLOTS:
             continue
         if coin.price / record["entry_price"] - 1.0 < ADD_GAIN:
             continue
